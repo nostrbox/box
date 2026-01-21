@@ -1,0 +1,42 @@
+services:
+  signet:
+    image: ghcr.io/mroxso/signet/signet:latest
+    # image: signet:local
+    # build:
+    #   context: .
+    #   dockerfile: apps/signet/Dockerfile
+    restart: unless-stopped
+    pids_limit: 100
+    mem_limit: 256mb
+    memswap_limit: 256mb
+    volumes:
+      - ./config:/app/config
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-file:/app/config/signet.db}
+      SIGNET_PORT: ${SIGNET_PORT:-3000}
+      SIGNET_HOST: ${SIGNET_HOST:-0.0.0.0}
+      EXTERNAL_URL: ${EXTERNAL_URL:-http://localhost:4174}
+    ports:
+      - "${SIGNET_PORT:-3000}:${SIGNET_PORT:-3000}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:${SIGNET_PORT:-3000}/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  signet-ui:
+    image: ghcr.io/mroxso/signet/signet-ui:latest
+    # build:
+    #   context: .
+    #   dockerfile: apps/signet-ui/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      signet:
+        condition: service_healthy
+    environment:
+      UI_PORT: ${UI_PORT:-4174}
+      UI_HOST: ${UI_HOST:-0.0.0.0}
+      DAEMON_URL: ${DAEMON_URL:-http://signet:${SIGNET_PORT:-3000}}
+    ports:
+      - "${UI_PORT:-4174}:${UI_PORT:-4174}"
